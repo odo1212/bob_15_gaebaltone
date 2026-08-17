@@ -1,0 +1,21 @@
+# Python
+.venv/
+venv/
+env/
+
+__pycache__/
+*.py[cod]
+*.pyo
+*.pyd
+
+# VSCode
+.vscode/
+
+# JetBrains
+.idea/
+
+# Windows
+Thumbs.db
+
+# macOS
+.DS_Store
