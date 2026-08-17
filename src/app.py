@@ -70,12 +70,18 @@ def run():
             reset_requested = key in (ord("r"), ord("R"))
 
             if pose_frame:
-                state_machine.update(pose_frame.transform_gesture, reset_requested, dt)
+                state_machine.update(
+                    pose_frame.transform_gesture,
+                    pose_frame.selection_gesture,
+                    reset_requested,
+                    dt,
+                )
                 render_scene(frame, pose_frame, assets, state_machine)
             else:
-                state_machine.update(False, reset_requested, dt)
+                state_machine.update(False, None, reset_requested, dt)
                 cv2.putText(frame, "Stand in view so pose landmarks can be tracked", (18, 34), cv2.FONT_HERSHEY_SIMPLEX, 0.7, (255, 255, 255), 2, cv2.LINE_AA)
-                cv2.putText(frame, "Raise both hands to transform into Gyulman", (18, 64), cv2.FONT_HERSHEY_SIMPLEX, 0.7, (40, 140, 255), 2, cv2.LINE_AA)
+                cv2.putText(frame, "Show your upper body clearly and step back a little", (18, 64), cv2.FONT_HERSHEY_SIMPLEX, 0.7, (40, 140, 255), 2, cv2.LINE_AA)
+                cv2.putText(frame, "Good lighting helps MediaPipe find shoulders and hips", (18, 94), cv2.FONT_HERSHEY_SIMPLEX, 0.65, (80, 200, 120), 2, cv2.LINE_AA)
 
             cv2.imshow(WINDOW_NAME, frame)
             if key in (27, ord("q"), ord("Q")):

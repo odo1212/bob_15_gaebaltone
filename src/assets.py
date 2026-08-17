@@ -29,8 +29,25 @@ def _load_rgba(path: Path):
     return image
 
 
-def load_assets() -> AssetPack:
-    return AssetPack(
+def _mint_variant(image):
+    variant = image.copy()
+    hsv = cv2.cvtColor(variant[:, :, :3], cv2.COLOR_BGR2HSV)
+    colored = (hsv[:, :, 1] > 55) & (hsv[:, :, 2] > 85) & (variant[:, :, 3] > 0)
+    hsv[:, :, 0][colored] = 88
+    hsv[:, :, 1][colored] = 190
+    variant[:, :, :3] = cv2.cvtColor(hsv, cv2.COLOR_HSV2BGR)
+    return variant
+
+
+def _make_mint_pack(source: AssetPack) -> AssetPack:
+    return AssetPack(**{
+        field: _mint_variant(getattr(source, field))
+        for field in source.__dataclass_fields__
+    })
+
+
+def load_assets() -> dict[int, AssetPack]:
+    orange = AssetPack(
         head_shell=_load_rgba(ASSETS_DIR / "head_shell.png"),
         face_happy=_load_rgba(ASSETS_DIR / "face_happy.png"),
         face_power=_load_rgba(ASSETS_DIR / "face_power.png"),
@@ -42,3 +59,4 @@ def load_assets() -> AssetPack:
         cape=_load_rgba(ASSETS_DIR / "cape.png"),
         action_star=_load_rgba(ASSETS_DIR / "action_star.png"),
     )
+    return {1: orange, 2: _make_mint_pack(orange)}

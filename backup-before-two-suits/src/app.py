@@ -1,0 +1,86 @@
+import shutil
+import subprocess
+import time
+from pathlib import Path
+
+import cv2
+
+from .assets import load_assets
+from .config import ASSETS_DIR, CAMERA_INDEX, ROOT_DIR, WINDOW_NAME
+from .pose_tracker import PoseTracker
+from .renderer import render_scene
+from .state_machine import DemoStateMachine
+
+
+def ensure_assets():
+    required = [
+        "head_shell.png",
+        "face_happy.png",
+        "face_power.png",
+        "torso.png",
+        "left_arm.png",
+        "right_arm.png",
+        "left_leg.png",
+        "right_leg.png",
+        "cape.png",
+        "action_star.png",
+    ]
+    if all((ASSETS_DIR / name).exists() for name in required):
+        return
+
+    script_path = ROOT_DIR / "generate_assets.ps1"
+    if shutil.which("powershell"):
+        subprocess.run(
+            ["powershell", "-ExecutionPolicy", "Bypass", "-File", str(script_path)],
+            check=True,
+        )
+    elif shutil.which("pwsh"):
+        subprocess.run(["pwsh", "-File", str(script_path)], check=True)
+    else:
+        missing = [name for name in required if not (ASSETS_DIR / name).exists()]
+        raise RuntimeError(f"Missing assets and no PowerShell runtime found: {missing}")
+
+
+def run():
+    ensure_assets()
+    assets = load_assets()
+    tracker = PoseTracker()
+    state_machine = DemoStateMachine()
+
+    cap = cv2.VideoCapture(CAMERA_INDEX)
+    if not cap.isOpened():
+        raise RuntimeError("Could not open webcam. Check your camera connection and permissions.")
+
+    cv2.namedWindow(WINDOW_NAME, cv2.WINDOW_NORMAL)
+    last_time = time.time()
+
+    try:
+        while True:
+            ok, frame = cap.read()
+            if not ok:
+                break
+
+            frame = cv2.flip(frame, 1)
+            now = time.time()
+            dt = max(0.001, now - last_time)
+            last_time = now
+
+            pose_frame = tracker.process(frame)
+            key = cv2.waitKey(1) & 0xFF
+            reset_requested = key in (ord("r"), ord("R"))
+
+            if pose_frame:
+                state_machine.update(pose_frame.transform_gesture, reset_requested, dt)
+                render_scene(frame, pose_frame, assets, state_machine)
+            else:
+                state_machine.update(False, reset_requested, dt)
+                cv2.putText(frame, "Stand in view so pose landmarks can be tracked", (18, 34), cv2.FONT_HERSHEY_SIMPLEX, 0.7, (255, 255, 255), 2, cv2.LINE_AA)
+                cv2.putText(frame, "Raise both hands to transform into Gyulman", (18, 64), cv2.FONT_HERSHEY_SIMPLEX, 0.7, (40, 140, 255), 2, cv2.LINE_AA)
+
+            cv2.imshow(WINDOW_NAME, frame)
+            if key in (27, ord("q"), ord("Q")):
+                break
+    finally:
+        cap.release()
+        tracker.close()
+        cv2.destroyAllWindows()

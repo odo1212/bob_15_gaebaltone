@@ -18,6 +18,7 @@ class PoseFrame:
     points: Dict[str, tuple]
     visibility: Dict[str, float]
     transform_gesture: bool
+    selection_gesture: Optional[int]
     power_pose: bool
 
 
@@ -67,11 +68,22 @@ class PoseTracker:
             return None
 
         transform_gesture = False
+        selection_gesture = None
         if "left_wrist" in points and "right_wrist" in points:
             nose_y = points["nose"][1]
             transform_gesture = (
                 points["left_wrist"][1] < nose_y - 20 and points["right_wrist"][1] < nose_y - 20
             )
+
+        shoulder_y = min(points["left_shoulder"][1], points["right_shoulder"][1])
+        raised_wrists = [
+            point
+            for name in ("left_wrist", "right_wrist")
+            if (point := points.get(name)) is not None and point[1] < shoulder_y - 20
+        ]
+        if len(raised_wrists) == 1:
+            shoulder_center_x = (points["left_shoulder"][0] + points["right_shoulder"][0]) / 2
+            selection_gesture = 1 if raised_wrists[0][0] < shoulder_center_x else 2
 
         power_pose = False
         if "right_wrist" in points and "right_shoulder" in points:
@@ -83,6 +95,7 @@ class PoseTracker:
             points=points,
             visibility=visibility,
             transform_gesture=transform_gesture,
+            selection_gesture=selection_gesture,
             power_pose=power_pose,
         )
 
