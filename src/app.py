@@ -7,9 +7,10 @@ import cv2
 
 from .assets import load_assets
 from .config import ASSETS_DIR, CAMERA_INDEX, ROOT_DIR, WINDOW_NAME
+from .game import GyulCatchGame
 from .pose_tracker import PoseTracker
 from .renderer import render_scene
-from .state_machine import DemoStateMachine
+from .state_machine import DemoState, DemoStateMachine
 
 
 def ensure_assets():
@@ -46,6 +47,7 @@ def run():
     assets = load_assets()
     tracker = PoseTracker()
     state_machine = DemoStateMachine()
+    game = GyulCatchGame()
 
     cap = cv2.VideoCapture(CAMERA_INDEX)
     if not cap.isOpened():
@@ -68,8 +70,11 @@ def run():
             pose_frame = tracker.process(frame)
             key = cv2.waitKey(1) & 0xFF
             reset_requested = key in (ord("r"), ord("R"))
+            start_game_requested = key in (ord("g"), ord("G"))
+            pose_points = {}
 
             if pose_frame:
+                pose_points = pose_frame.points
                 state_machine.update(
                     pose_frame.transform_gesture,
                     pose_frame.selection_gesture,
@@ -82,6 +87,12 @@ def run():
                 cv2.putText(frame, "Stand in view so pose landmarks can be tracked", (18, 34), cv2.FONT_HERSHEY_SIMPLEX, 0.7, (255, 255, 255), 2, cv2.LINE_AA)
                 cv2.putText(frame, "Show your upper body clearly and step back a little", (18, 64), cv2.FONT_HERSHEY_SIMPLEX, 0.7, (40, 140, 255), 2, cv2.LINE_AA)
                 cv2.putText(frame, "Good lighting helps MediaPipe find shoulders and hips", (18, 94), cv2.FONT_HERSHEY_SIMPLEX, 0.65, (80, 200, 120), 2, cv2.LINE_AA)
+
+            if state_machine.state == DemoState.GYULMAN:
+                game.update(dt, frame.shape, pose_points, start_game_requested)
+                game.draw(frame, pose_points)
+            else:
+                game.reset()
 
             cv2.imshow(WINDOW_NAME, frame)
             if key in (27, ord("q"), ord("Q")):
