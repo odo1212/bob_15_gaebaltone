@@ -1,13 +1,15 @@
 import shutil
 import subprocess
 import time
+from datetime import datetime
 from pathlib import Path
 
 import cv2
 
 from .assets import load_assets
-from .config import ASSETS_DIR, CAMERA_INDEX, ROOT_DIR, WINDOW_NAME
-from .game import GyulCatchGame
+from .config import ASSETS_DIR, CAMERA_INDEX, RESULTS_DIR, ROOT_DIR, WINDOW_NAME
+from .game import GameState, GyulCatchGame
+from .game_ui import draw_game
 from .pose_tracker import PoseTracker
 from .renderer import render_scene
 from .state_machine import DemoState, DemoStateMachine
@@ -69,19 +71,41 @@ def run():
 
             pose_frame = tracker.process(frame)
             key = cv2.waitKey(1) & 0xFF
-            reset_requested = key in (ord("r"), ord("R"))
+            reset_requested = key in (ord("r"), ord("R")) or game.reset_transform_requested
             start_game_requested = key in (ord("g"), ord("G"))
+            save_result_requested = key in (ord("s"), ord("S"))
             pose_points = {}
+
+            if state_machine.state == DemoState.IDLE:
+                if key == ord("1"):
+                    state_machine.select_suit(1)
+                elif key == ord("2"):
+                    state_machine.select_suit(2)
+                elif key == ord("3") and game.progress.gold_suit_unlocked:
+                    state_machine.select_suit(3)
 
             if pose_frame:
                 pose_points = pose_frame.points
+                selection_gesture = pose_frame.selection_gesture
+                if (
+                    pose_frame.cross_gesture
+                    and state_machine.state == DemoState.IDLE
+                    and game.progress.gold_suit_unlocked
+                ):
+                    selection_gesture = 3
                 state_machine.update(
                     pose_frame.transform_gesture,
-                    pose_frame.selection_gesture,
+                    selection_gesture,
                     reset_requested,
                     dt,
                 )
-                render_scene(frame, pose_frame, assets, state_machine)
+                render_scene(
+                    frame,
+                    pose_frame,
+                    assets,
+                    state_machine,
+                    game.progress.gold_suit_unlocked,
+                )
             else:
                 state_machine.update(False, None, reset_requested, dt)
                 cv2.putText(frame, "Stand in view so pose landmarks can be tracked", (18, 34), cv2.FONT_HERSHEY_SIMPLEX, 0.7, (255, 255, 255), 2, cv2.LINE_AA)
@@ -89,8 +113,24 @@ def run():
                 cv2.putText(frame, "Good lighting helps MediaPipe find shoulders and hips", (18, 94), cv2.FONT_HERSHEY_SIMPLEX, 0.65, (80, 200, 120), 2, cv2.LINE_AA)
 
             if state_machine.state == DemoState.GYULMAN:
-                game.update(dt, frame.shape, pose_points, start_game_requested)
-                game.draw(frame, pose_points)
+                game.update(
+                    dt,
+                    frame.shape,
+                    pose_points,
+                    state_machine.selected_suit,
+                    start_requested=start_game_requested,
+                    start_gesture=bool(pose_frame and pose_frame.start_gesture),
+                    retry_gesture=bool(pose_frame and pose_frame.transform_gesture),
+                    reset_gesture=bool(pose_frame and pose_frame.cross_gesture),
+                    tracking=pose_frame is not None,
+                )
+                draw_game(frame, game, pose_points, state_machine.selected_suit)
+                if save_result_requested and game.state == GameState.RESULT:
+                    RESULTS_DIR.mkdir(parents=True, exist_ok=True)
+                    result_path = RESULTS_DIR / f"gyulman-result-{datetime.now():%Y%m%d-%H%M%S}.png"
+                    cv2.imwrite(str(result_path), frame)
+                    game.combo_message = "RESULT SAVED!"
+                    game.combo_message_elapsed = 1.2
             else:
                 game.reset()
 

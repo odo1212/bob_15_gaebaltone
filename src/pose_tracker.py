@@ -25,6 +25,8 @@ class PoseFrame:
     transform_gesture: bool
     selection_gesture: Optional[int]
     power_pose: bool
+    start_gesture: bool
+    cross_gesture: bool
 
 
 LANDMARK_NAMES = {
@@ -104,12 +106,36 @@ class PoseTracker:
                 < points["left_shoulder"][1] - POWER_POSE_WRIST_ABOVE_SHOULDER_PX
             )
 
+        start_gesture = False
+        cross_gesture = False
+        if "left_wrist" in points and "right_wrist" in points:
+            left_wrist = points["left_wrist"]
+            right_wrist = points["right_wrist"]
+            shoulder_center_y = (points["left_shoulder"][1] + points["right_shoulder"][1]) / 2
+            hip_center_y = (points["left_hip"][1] + points["right_hip"][1]) / 2
+            shoulder_width = abs(points["right_shoulder"][0] - points["left_shoulder"][0])
+            wrist_span = abs(right_wrist[0] - left_wrist[0])
+            wrists_at_shoulder_height = all(
+                shoulder_center_y - 80 <= wrist[1] <= shoulder_center_y + 100
+                for wrist in (left_wrist, right_wrist)
+            )
+            start_gesture = wrists_at_shoulder_height and wrist_span >= shoulder_width * 1.35
+
+            wrist_distance = ((left_wrist[0] - right_wrist[0]) ** 2 + (left_wrist[1] - right_wrist[1]) ** 2) ** 0.5
+            wrists_at_chest = all(
+                shoulder_center_y - 20 <= wrist[1] <= hip_center_y
+                for wrist in (left_wrist, right_wrist)
+            )
+            cross_gesture = wrists_at_chest and wrist_distance <= shoulder_width * 0.75
+
         return PoseFrame(
             points=points,
             visibility=visibility,
             transform_gesture=transform_gesture,
             selection_gesture=selection_gesture,
             power_pose=power_pose,
+            start_gesture=start_gesture,
+            cross_gesture=cross_gesture,
         )
 
     def close(self):

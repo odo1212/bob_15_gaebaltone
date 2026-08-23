@@ -35,7 +35,7 @@ class DemoStateMachine:
             return self.state
 
         if self.state == DemoState.IDLE:
-            if selection_gesture in (1, 2):
+            if selection_gesture in (1, 2, 3):
                 if self.pending_suit == selection_gesture:
                     self.selection_hold += dt
                 else:
@@ -57,3 +57,7 @@ class DemoStateMachine:
             if self.transform_elapsed >= TRANSFORM_SECONDS:
                 self.state = DemoState.GYULMAN
         return self.state
+
+    def select_suit(self, suit_id: int):
+        if self.state == DemoState.IDLE and suit_id in (1, 2, 3):
+            self.selected_suit = suit_id

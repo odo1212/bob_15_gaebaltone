@@ -142,10 +142,10 @@ def draw_centered(frame, asset, center, width, height, angle=0):
     draw_centered_fly_in(frame, asset, center, width, height, 1.0, (0, 0), angle)
 
 
-def draw_status(frame, state, transform_hint, selection_hint, power_pose, selected_suit):
+def draw_status(frame, state, transform_hint, selection_hint, power_pose, selected_suit, gold_unlocked=False):
     state_color = {DemoState.IDLE: WHITE, DemoState.TRANSFORMING: ORANGE, DemoState.GYULMAN: GREEN}[state]
     cv2.putText(frame, f"STATE: {state.name}", (18, 34), cv2.FONT_HERSHEY_SIMPLEX, 0.9, state_color, 2, cv2.LINE_AA)
-    suit_name = "ORANGE GYULMAN" if selected_suit == 1 else "MINT GYULMAN"
+    suit_name = {1: "ORANGE GYULMAN", 2: "MINT GYULMAN", 3: "GOLD GYULMAN"}.get(selected_suit, "ORANGE GYULMAN")
     cv2.putText(frame, f"SELECTED: {suit_name}", (18, 64), cv2.FONT_HERSHEY_SIMPLEX, 0.62, WHITE, 2, cv2.LINE_AA)
     if state == DemoState.IDLE:
         cv2.putText(
@@ -164,17 +164,18 @@ def draw_status(frame, state, transform_hint, selection_hint, power_pose, select
     if transform_hint:
         cv2.putText(frame, "Transform gesture detected", (18, 152), cv2.FONT_HERSHEY_SIMPLEX, 0.6, ORANGE, 2, cv2.LINE_AA)
     elif selection_hint in (1, 2) and state == DemoState.IDLE:
-        hint_name = "ORANGE" if selection_hint == 1 else "MINT"
+        hint_name = {1: "ORANGE", 2: "MINT", 3: "GOLD"}.get(selection_hint, "ORANGE")
         cv2.putText(frame, f"Selecting {hint_name}...", (18, 152), cv2.FONT_HERSHEY_SIMPLEX, 0.6, GREEN, 2, cv2.LINE_AA)
     if power_pose:
         cv2.putText(frame, "Power pose active", (18, 182), cv2.FONT_HERSHEY_SIMPLEX, 0.6, RED, 2, cv2.LINE_AA)
 
     height, width = frame.shape[:2]
     card_y = max(0, height - 56)
-    card_w = min(190, max(120, width // 3))
+    card_w = min(170, max(95, (width - 56) // 3))
     cards = [
         (1, 14, "1  ORANGE", (40, 140, 255)),
-        (2, width - card_w - 14, "2  MINT", (190, 205, 35)),
+        (2, width // 2 - card_w // 2, "2  MINT", (190, 205, 35)),
+        (3, width - card_w - 14, "3  GOLD" if gold_unlocked else "3  LOCKED", (40, 225, 255) if gold_unlocked else (100, 100, 100)),
     ]
     for suit_id, x, label, color in cards:
         thickness = 4 if suit_id == selected_suit else 1
@@ -182,7 +183,7 @@ def draw_status(frame, state, transform_hint, selection_hint, power_pose, select
         cv2.putText(frame, label, (x + 12, card_y + 30), cv2.FONT_HERSHEY_SIMPLEX, 0.58, color, 2, cv2.LINE_AA)
 
 
-def render_scene(frame, pose_frame, assets, state_machine):
+def render_scene(frame, pose_frame, assets, state_machine, gold_unlocked=False):
     points = pose_frame.points
     assets = assets[state_machine.selected_suit]
     draw_debug_pose(frame, points)
@@ -313,4 +314,5 @@ def render_scene(frame, pose_frame, assets, state_machine):
         pose_frame.selection_gesture,
         pose_frame.power_pose,
         state_machine.selected_suit,
+        gold_unlocked,
     )

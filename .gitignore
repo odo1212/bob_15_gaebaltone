@@ -2,20 +2,18 @@
 .venv/
 venv/
 env/
-
 __pycache__/
 *.py[cod]
 *.pyo
 *.pyd
 
-# VSCode
+# Local game progress
+save_data.json
+save_data.tmp
+outputs/results/
+
+# Editors and OS
 .vscode/
-
-# JetBrains
 .idea/
-
-# Windows
 Thumbs.db
-
-# macOS
 .DS_Store
