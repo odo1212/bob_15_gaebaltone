@@ -9,10 +9,13 @@ import cv2
 from .assets import load_assets, load_game_assets
 from .config import ASSETS_DIR, CAMERA_INDEX, RESULTS_DIR, ROOT_DIR, WINDOW_NAME
 from .game import GameState, GyulCatchGame
+from .game_select import GameSelector, draw_game_select
 from .game_ui import draw_game
 from .pose_tracker import PoseTracker
 from .renderer import render_scene
 from .state_machine import DemoState, DemoStateMachine
+from .trash_game import TrashSlashGame
+from .trash_ui import draw_trash_game
 
 
 def ensure_assets():
@@ -66,6 +69,8 @@ def run():
     tracker = PoseTracker()
     state_machine = DemoStateMachine()
     game = GyulCatchGame()
+    selector = GameSelector()
+    trash_game = TrashSlashGame()
 
     cap = cv2.VideoCapture(CAMERA_INDEX)
     if not cap.isOpened():
@@ -129,26 +134,35 @@ def run():
                 cv2.putText(frame, "Good lighting helps MediaPipe find shoulders and hips", (18, 94), cv2.FONT_HERSHEY_SIMPLEX, 0.65, (80, 200, 120), 2, cv2.LINE_AA)
 
             if state_machine.state == DemoState.GYULMAN:
-                game.update(
-                    dt,
-                    frame.shape,
-                    pose_points,
-                    state_machine.selected_suit,
-                    start_requested=start_game_requested,
-                    start_gesture=bool(pose_frame and pose_frame.start_gesture),
-                    retry_gesture=bool(pose_frame and pose_frame.transform_gesture),
-                    reset_gesture=bool(pose_frame and pose_frame.cross_gesture),
-                    tracking=pose_frame is not None,
-                )
-                draw_game(frame, game, pose_points, state_machine.selected_suit, game_assets)
-                if save_result_requested and game.state == GameState.RESULT:
-                    RESULTS_DIR.mkdir(parents=True, exist_ok=True)
-                    result_path = RESULTS_DIR / f"gyulman-result-{datetime.now():%Y%m%d-%H%M%S}.png"
-                    cv2.imwrite(str(result_path), frame)
-                    game.combo_message = "RESULT SAVED!"
-                    game.combo_message_elapsed = 1.2
+                if selector.selected is None:
+                    selector.update(dt, pose_points, frame.shape)
+                    draw_game_select(frame, selector, pose_points)
+                elif selector.selected == "gyul":
+                    game.update(
+                        dt,
+                        frame.shape,
+                        pose_points,
+                        state_machine.selected_suit,
+                        start_requested=start_game_requested,
+                        start_gesture=bool(pose_frame and pose_frame.start_gesture),
+                        retry_gesture=bool(pose_frame and pose_frame.transform_gesture),
+                        reset_gesture=bool(pose_frame and pose_frame.cross_gesture),
+                        tracking=pose_frame is not None,
+                    )
+                    draw_game(frame, game, pose_points, state_machine.selected_suit, game_assets)
+                    if save_result_requested and game.state == GameState.RESULT:
+                        RESULTS_DIR.mkdir(parents=True, exist_ok=True)
+                        result_path = RESULTS_DIR / f"gyulman-result-{datetime.now():%Y%m%d-%H%M%S}.png"
+                        cv2.imwrite(str(result_path), frame)
+                        game.combo_message = "RESULT SAVED!"
+                        game.combo_message_elapsed = 1.2
+                else:
+                    trash_game.update(dt, frame.shape, pose_points)
+                    draw_trash_game(frame, trash_game, pose_points)
             else:
                 game.reset()
+                selector.reset()
+                trash_game.reset()
 
             cv2.imshow(WINDOW_NAME, frame)
             if key in (27, ord("q"), ord("Q")):
