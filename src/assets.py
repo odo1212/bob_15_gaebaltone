@@ -1,5 +1,6 @@
 from dataclasses import dataclass
 from pathlib import Path
+from typing import Any
 
 import cv2
 
@@ -8,16 +9,16 @@ from .config import ASSETS_DIR
 
 @dataclass
 class AssetPack:
-    head_shell: any
-    face_happy: any
-    face_power: any
-    torso: any
-    left_arm: any
-    right_arm: any
-    left_leg: any
-    right_leg: any
-    cape: any
-    action_star: any
+    head_shell: Any
+    face_happy: Any
+    face_power: Any
+    torso: Any
+    left_arm: Any
+    right_arm: Any
+    left_leg: Any
+    right_leg: Any
+    cape: Any
+    action_star: Any
 
 
 def _load_rgba(path: Path):

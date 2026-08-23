@@ -4,7 +4,12 @@ from typing import Dict, Optional
 import cv2
 import mediapipe as mp
 
-from .config import VISIBILITY_THRESHOLD
+from .config import (
+    POWER_POSE_WRIST_ABOVE_SHOULDER_PX,
+    SELECTION_WRIST_ABOVE_SHOULDER_PX,
+    TRANSFORM_WRIST_ABOVE_NOSE_PX,
+    VISIBILITY_THRESHOLD,
+)
 
 
 try:
@@ -72,14 +77,16 @@ class PoseTracker:
         if "left_wrist" in points and "right_wrist" in points:
             nose_y = points["nose"][1]
             transform_gesture = (
-                points["left_wrist"][1] < nose_y - 20 and points["right_wrist"][1] < nose_y - 20
+                points["left_wrist"][1] < nose_y - TRANSFORM_WRIST_ABOVE_NOSE_PX
+                and points["right_wrist"][1] < nose_y - TRANSFORM_WRIST_ABOVE_NOSE_PX
             )
 
         shoulder_y = min(points["left_shoulder"][1], points["right_shoulder"][1])
         raised_wrists = [
             point
             for name in ("left_wrist", "right_wrist")
-            if (point := points.get(name)) is not None and point[1] < shoulder_y - 20
+            if (point := points.get(name)) is not None
+            and point[1] < shoulder_y - SELECTION_WRIST_ABOVE_SHOULDER_PX
         ]
         if len(raised_wrists) == 1:
             shoulder_center_x = (points["left_shoulder"][0] + points["right_shoulder"][0]) / 2
@@ -87,9 +94,15 @@ class PoseTracker:
 
         power_pose = False
         if "right_wrist" in points and "right_shoulder" in points:
-            power_pose = points["right_wrist"][1] < points["right_shoulder"][1] - 40
+            power_pose = (
+                points["right_wrist"][1]
+                < points["right_shoulder"][1] - POWER_POSE_WRIST_ABOVE_SHOULDER_PX
+            )
         if not power_pose and "left_wrist" in points and "left_shoulder" in points:
-            power_pose = points["left_wrist"][1] < points["left_shoulder"][1] - 40
+            power_pose = (
+                points["left_wrist"][1]
+                < points["left_shoulder"][1] - POWER_POSE_WRIST_ABOVE_SHOULDER_PX
+            )
 
         return PoseFrame(
             points=points,

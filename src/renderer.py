@@ -27,6 +27,25 @@ def staged_progress(progress, start, duration=0.18):
     return ease_out_back(local_t)
 
 
+TRANSFORM_STAGE_TIMINGS = {
+    "cape": (0.00, 0.18),
+    "torso": (0.12, 0.18),
+    "head": (0.24, 0.18),
+    "left_arm": (0.38, 0.18),
+    "right_arm": (0.48, 0.18),
+    "left_leg": (0.58, 0.18),
+    "right_leg": (0.68, 0.18),
+    "face": (0.80, 0.14),
+}
+
+
+def transform_stage_progress(transform_progress):
+    return {
+        name: staged_progress(transform_progress, start, duration)
+        for name, (start, duration) in TRANSFORM_STAGE_TIMINGS.items()
+    }
+
+
 def draw_debug_pose(frame, points):
     links = [
         ("left_shoulder", "right_shoulder"),
@@ -84,15 +103,7 @@ def transform_asset(asset, center, length, angle_deg, width_scale=0.36):
     return rotated, top_left
 
 
-def draw_limb(frame, asset, start, end, width_scale=0.38):
-    center = ((start[0] + end[0]) / 2, (start[1] + end[1]) / 2)
-    length = hypot(end[0] - start[0], end[1] - start[1]) * 1.25
-    angle = degrees(atan2(end[1] - start[1], end[0] - start[0])) - 90
-    transformed, top_left = transform_asset(asset, center, length, angle, width_scale)
-    blend_rgba(frame, transformed, top_left)
-
-
-def draw_limb_fly_in(frame, asset, start, end, progress, width_scale=0.38, source_offset=(0, 0)):
+def draw_limb_fly_in(frame, asset, start, end, progress=1.0, width_scale=0.38, source_offset=(0, 0)):
     target_center = ((start[0] + end[0]) / 2, (start[1] + end[1]) / 2)
     spawn_center = (target_center[0] + source_offset[0], target_center[1] + source_offset[1])
     center = (
@@ -105,7 +116,15 @@ def draw_limb_fly_in(frame, asset, start, end, progress, width_scale=0.38, sourc
     blend_rgba(frame, transformed, top_left)
 
 
-def draw_centered(frame, asset, center, width, height, angle=0):
+def draw_limb(frame, asset, start, end, width_scale=0.38):
+    draw_limb_fly_in(frame, asset, start, end, 1.0, width_scale)
+
+
+def draw_centered_fly_in(frame, asset, target_center, width, height, progress=1.0, source_offset=(0, 0), angle=0):
+    center = (
+        lerp(target_center[0] + source_offset[0], target_center[0], progress),
+        lerp(target_center[1] + source_offset[1], target_center[1], progress),
+    )
     resized = cv2.resize(asset, (max(10, int(width)), max(10, int(height))), interpolation=cv2.INTER_AREA)
     if angle:
         matrix = cv2.getRotationMatrix2D((resized.shape[1] / 2, resized.shape[0] / 2), angle, 1.0)
@@ -119,12 +138,8 @@ def draw_centered(frame, asset, center, width, height, angle=0):
     blend_rgba(frame, resized, (int(center[0] - resized.shape[1] / 2), int(center[1] - resized.shape[0] / 2)))
 
 
-def draw_centered_fly_in(frame, asset, target_center, width, height, progress, source_offset, angle=0):
-    center = (
-        lerp(target_center[0] + source_offset[0], target_center[0], progress),
-        lerp(target_center[1] + source_offset[1], target_center[1], progress),
-    )
-    draw_centered(frame, asset, center, width, height, angle)
+def draw_centered(frame, asset, center, width, height, angle=0):
+    draw_centered_fly_in(frame, asset, center, width, height, 1.0, (0, 0), angle)
 
 
 def draw_status(frame, state, transform_hint, selection_hint, power_pose, selected_suit):
@@ -191,14 +206,15 @@ def render_scene(frame, pose_frame, assets, state_machine):
         head_center = ((left_shoulder[0] + right_shoulder[0]) / 2, points["nose"][1] - shoulder_width * 0.55)
         head_size = shoulder_width * 1.5
 
-        cape_p = staged_progress(transform_progress, 0.00)
-        torso_p = staged_progress(transform_progress, 0.12)
-        head_p = staged_progress(transform_progress, 0.24)
-        left_arm_p = staged_progress(transform_progress, 0.38)
-        right_arm_p = staged_progress(transform_progress, 0.48)
-        left_leg_p = staged_progress(transform_progress, 0.58)
-        right_leg_p = staged_progress(transform_progress, 0.68)
-        face_p = staged_progress(transform_progress, 0.80, 0.14)
+        stage_p = transform_stage_progress(transform_progress)
+        cape_p = stage_p["cape"]
+        torso_p = stage_p["torso"]
+        head_p = stage_p["head"]
+        left_arm_p = stage_p["left_arm"]
+        right_arm_p = stage_p["right_arm"]
+        left_leg_p = stage_p["left_leg"]
+        right_leg_p = stage_p["right_leg"]
+        face_p = stage_p["face"]
 
         if cape_p > 0:
             draw_centered_fly_in(
