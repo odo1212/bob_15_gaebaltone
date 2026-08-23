@@ -299,7 +299,7 @@ class GyulCatchGame:
         if self.combo > 0:
             self.combo = 0
             self.combo_message = message
-            self.combo_message_elapsed = 0.7
+            self.combo_message_elapsed = 0.45
 
     def _update_combo_message(self):
         messages = {3: "NICE!", 5: "GREAT!"}

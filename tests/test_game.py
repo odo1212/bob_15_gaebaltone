@@ -6,6 +6,7 @@ from unittest.mock import patch
 
 import numpy as np
 
+from src.assets import load_game_assets
 from src.game import FallingItem, GameState, GyulCatchGame, ItemType
 from src.game_ui import draw_game
 from src.save_data import PlayerProgress, SaveDataStore
@@ -86,7 +87,7 @@ class GyulCatchGameTests(unittest.TestCase):
 
         self.game.state = GameState.PLAYING
         self.game.fever_time_left = 4.0
-        draw_game(frame, self.game, {"left_wrist": (300, 300)}, 2)
+        draw_game(frame, self.game, {"left_wrist": (300, 300)}, 2, load_game_assets())
 
         self.game.state = GameState.RESULT
         self.game.gold_unlocked_this_run = True

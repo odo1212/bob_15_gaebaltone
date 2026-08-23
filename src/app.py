@@ -6,7 +6,7 @@ from pathlib import Path
 
 import cv2
 
-from .assets import load_assets
+from .assets import load_assets, load_game_assets
 from .config import ASSETS_DIR, CAMERA_INDEX, RESULTS_DIR, ROOT_DIR, WINDOW_NAME
 from .game import GameState, GyulCatchGame
 from .game_ui import draw_game
@@ -25,6 +25,21 @@ def ensure_assets():
         "right_arm.png",
         "left_leg.png",
         "right_leg.png",
+        "head_shell_stone.png",
+        "torso_stone.png",
+        "left_arm_stone.png",
+        "right_arm_stone.png",
+        "left_leg_stone.png",
+        "right_leg_stone.png",
+        "hidden_headband.png",
+        "hidden_torso.png",
+        "hidden_left_leg.png",
+        "hidden_right_leg.png",
+        "hidden_staff.png",
+        "item_normal.png",
+        "item_golden.png",
+        "item_time.png",
+        "item_bomb.png",
         "cape.png",
         "action_star.png",
     ]
@@ -47,6 +62,7 @@ def ensure_assets():
 def run():
     ensure_assets()
     assets = load_assets()
+    game_assets = load_game_assets()
     tracker = PoseTracker()
     state_machine = DemoStateMachine()
     game = GyulCatchGame()
@@ -124,7 +140,7 @@ def run():
                     reset_gesture=bool(pose_frame and pose_frame.cross_gesture),
                     tracking=pose_frame is not None,
                 )
-                draw_game(frame, game, pose_points, state_machine.selected_suit)
+                draw_game(frame, game, pose_points, state_machine.selected_suit, game_assets)
                 if save_result_requested and game.state == GameState.RESULT:
                     RESULTS_DIR.mkdir(parents=True, exist_ok=True)
                     result_path = RESULTS_DIR / f"gyulman-result-{datetime.now():%Y%m%d-%H%M%S}.png"

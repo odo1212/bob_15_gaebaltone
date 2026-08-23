@@ -22,6 +22,14 @@ class AssetPack:
     action_star: Any
 
 
+@dataclass
+class GameAssetPack:
+    normal: Any
+    golden: Any
+    time: Any
+    bomb: Any
+
+
 def _load_rgba(path: Path):
     image = cv2.imread(str(path), cv2.IMREAD_UNCHANGED)
     if image is None:
@@ -31,43 +39,52 @@ def _load_rgba(path: Path):
     return image
 
 
-def _color_variant(image, hue, saturation=190, brighten=False):
-    variant = image.copy()
-    hsv = cv2.cvtColor(variant[:, :, :3], cv2.COLOR_BGR2HSV)
-    colored = (hsv[:, :, 1] > 55) & (hsv[:, :, 2] > 85) & (variant[:, :, 3] > 0)
-    hsv[:, :, 0][colored] = hue
-    hsv[:, :, 1][colored] = saturation
-    if brighten:
-        hsv[:, :, 2][colored] = np.minimum(hsv[:, :, 2][colored].astype(np.int16) + 35, 255).astype(np.uint8)
-    variant[:, :, :3] = cv2.cvtColor(hsv, cv2.COLOR_HSV2BGR)
-    return variant
+def _load_suit_pack(suffix: str, blank_face, blank_part, action_star) -> AssetPack:
+    return AssetPack(
+        head_shell=_load_rgba(ASSETS_DIR / f"head_shell{suffix}.png"),
+        face_happy=blank_face.copy(),
+        face_power=blank_face.copy(),
+        torso=_load_rgba(ASSETS_DIR / f"torso{suffix}.png"),
+        left_arm=_load_rgba(ASSETS_DIR / f"left_arm{suffix}.png"),
+        right_arm=_load_rgba(ASSETS_DIR / f"right_arm{suffix}.png"),
+        left_leg=_load_rgba(ASSETS_DIR / f"left_leg{suffix}.png"),
+        right_leg=_load_rgba(ASSETS_DIR / f"right_leg{suffix}.png"),
+        cape=blank_part.copy(),
+        action_star=action_star.copy(),
+    )
 
 
-def _make_mint_pack(source: AssetPack) -> AssetPack:
-    return AssetPack(**{
-        field: _color_variant(getattr(source, field), 88)
-        for field in source.__dataclass_fields__
-    })
-
-
-def _make_gold_pack(source: AssetPack) -> AssetPack:
-    return AssetPack(**{
-        field: _color_variant(getattr(source, field), 24, 220, brighten=True)
-        for field in source.__dataclass_fields__
-    })
+def _load_hidden_pack(blank_face) -> AssetPack:
+    blank_part = np.zeros((16, 16, 4), dtype=np.uint8)
+    return AssetPack(
+        head_shell=_load_rgba(ASSETS_DIR / "hidden_headband.png"),
+        face_happy=blank_face.copy(),
+        face_power=blank_face.copy(),
+        torso=_load_rgba(ASSETS_DIR / "hidden_torso.png"),
+        left_arm=blank_part.copy(),
+        right_arm=blank_part.copy(),
+        left_leg=_load_rgba(ASSETS_DIR / "hidden_left_leg.png"),
+        right_leg=_load_rgba(ASSETS_DIR / "hidden_right_leg.png"),
+        cape=blank_part.copy(),
+        action_star=_load_rgba(ASSETS_DIR / "hidden_staff.png"),
+    )
 
 
 def load_assets() -> dict[int, AssetPack]:
-    orange = AssetPack(
-        head_shell=_load_rgba(ASSETS_DIR / "head_shell.png"),
-        face_happy=_load_rgba(ASSETS_DIR / "face_happy.png"),
-        face_power=_load_rgba(ASSETS_DIR / "face_power.png"),
-        torso=_load_rgba(ASSETS_DIR / "torso.png"),
-        left_arm=_load_rgba(ASSETS_DIR / "left_arm.png"),
-        right_arm=_load_rgba(ASSETS_DIR / "right_arm.png"),
-        left_leg=_load_rgba(ASSETS_DIR / "left_leg.png"),
-        right_leg=_load_rgba(ASSETS_DIR / "right_leg.png"),
-        cape=_load_rgba(ASSETS_DIR / "cape.png"),
-        action_star=_load_rgba(ASSETS_DIR / "action_star.png"),
+    face_template = _load_rgba(ASSETS_DIR / "face_happy.png")
+    blank_face = np.zeros_like(face_template)
+    blank_part = np.zeros((16, 16, 4), dtype=np.uint8)
+    action_star = _load_rgba(ASSETS_DIR / "action_star.png")
+    orange = _load_suit_pack("", blank_face, blank_part, action_star)
+    mint_stone = _load_suit_pack("_stone", blank_face, blank_part, action_star)
+    hidden = _load_hidden_pack(blank_face)
+    return {1: orange, 2: mint_stone, 3: hidden}
+
+
+def load_game_assets() -> GameAssetPack:
+    return GameAssetPack(
+        normal=_load_rgba(ASSETS_DIR / "item_normal.png"),
+        golden=_load_rgba(ASSETS_DIR / "item_golden.png"),
+        time=_load_rgba(ASSETS_DIR / "item_time.png"),
+        bomb=_load_rgba(ASSETS_DIR / "item_bomb.png"),
     )
-    return {1: orange, 2: _make_mint_pack(orange), 3: _make_gold_pack(orange)}

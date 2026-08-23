@@ -9,19 +9,20 @@ from .game import GameState, ItemType
 WHITE = (245, 245, 245)
 ORANGE = (45, 155, 255)
 GOLD = (40, 225, 255)
+HIDDEN_PINK = (180, 100, 255)
 MINT = (170, 225, 65)
 RED = (45, 65, 235)
 DARK = (20, 28, 36)
+_SPRITE_CACHE = {}
 
 
-def draw_game(frame, game, points, selected_suit):
+def draw_game(frame, game, points, selected_suit, item_assets=None):
     if game.is_fever:
         _draw_fever_background(frame, game, selected_suit)
 
     for item in game.items:
-        _draw_item(frame, game, item)
+        _draw_item(frame, game, item, item_assets)
     _draw_particles(frame, game)
-    _draw_hands(frame, game, points)
     _draw_hud(frame, game, selected_suit)
     _draw_floating_texts(frame, game)
 
@@ -40,7 +41,9 @@ def draw_game(frame, game, points, selected_suit):
     if game.golden_announcement > 0.0 and game.state == GameState.PLAYING:
         _center_text(frame, "GOLDEN GYUL!", 152, 0.9, GOLD, 3)
     if game.combo_message_elapsed > 0.0:
-        _center_text(frame, game.combo_message, 190, 0.9, GOLD if game.is_fever else ORANGE, 3)
+        is_penalty = game.combo_message in ("MISSED", "BOMB!")
+        text_scale = 0.62 if is_penalty else 0.9
+        _center_text(frame, game.combo_message, 176, text_scale, GOLD if game.is_fever else ORANGE, 2)
     if game.screen_flash > 0.0:
         color = (20, 190, 255) if game.is_fever else (30, 40, 220)
         _alpha_overlay(frame, color, min(0.24, game.screen_flash * 0.45))
@@ -48,16 +51,17 @@ def draw_game(frame, game, points, selected_suit):
 
 def _draw_hud(frame, game, selected_suit):
     height, width = frame.shape[:2]
-    panel_x = max(10, width - 286)
-    cv2.rectangle(frame, (panel_x, 12), (width - 12, 126), DARK, -1)
+    panel_width = min(250, max(210, int(width * 0.31)))
+    panel_x = max(10, width - panel_width - 10)
+    cv2.rectangle(frame, (panel_x, 10), (width - 10, 110), DARK, -1)
     border = _suit_color(selected_suit)
-    cv2.rectangle(frame, (panel_x, 12), (width - 12, 126), border, 2)
-    _draw_coin_icon(frame, (panel_x + 27, 39), 15, GOLD)
-    cv2.putText(frame, f"{game.run_coins} COINS", (panel_x + 52, 48), cv2.FONT_HERSHEY_SIMPLEX, 0.74, GOLD, 2, cv2.LINE_AA)
-    cv2.putText(frame, f"TIME  {game.time_left:04.1f}", (panel_x + 16, 82), cv2.FONT_HERSHEY_SIMPLEX, 0.67, WHITE, 2, cv2.LINE_AA)
-    cv2.putText(frame, f"FEVER x{game.fever_count}", (panel_x + 145, 82), cv2.FONT_HERSHEY_SIMPLEX, 0.55, border, 2, cv2.LINE_AA)
+    cv2.rectangle(frame, (panel_x, 10), (width - 10, 110), border, 2)
+    _draw_coin_icon(frame, (panel_x + 23, 34), 12, GOLD)
+    cv2.putText(frame, f"{game.run_coins} COINS", (panel_x + 43, 42), cv2.FONT_HERSHEY_SIMPLEX, 0.62, GOLD, 2, cv2.LINE_AA)
+    cv2.putText(frame, f"TIME {game.time_left:04.1f}", (panel_x + 13, 72), cv2.FONT_HERSHEY_SIMPLEX, 0.55, WHITE, 2, cv2.LINE_AA)
+    cv2.putText(frame, f"FEVER x{game.fever_count}", (panel_x + 132, 72), cv2.FONT_HERSHEY_SIMPLEX, 0.43, border, 1, cv2.LINE_AA)
     combo_color = GOLD if game.combo >= game.fever_combo_required - 1 else WHITE
-    cv2.putText(frame, f"COMBO {game.combo}/{game.fever_combo_required}", (panel_x + 16, 112), cv2.FONT_HERSHEY_SIMPLEX, 0.58, combo_color, 2, cv2.LINE_AA)
+    cv2.putText(frame, f"COMBO {game.combo}/{game.fever_combo_required}", (panel_x + 13, 99), cv2.FONT_HERSHEY_SIMPLEX, 0.48, combo_color, 2, cv2.LINE_AA)
     if selected_suit == 2:
         shield = "SHIELD READY" if game.mint_shield_available else "SHIELD USED"
         cv2.putText(frame, shield, (18, height - 78), cv2.FONT_HERSHEY_SIMPLEX, 0.55, MINT, 2, cv2.LINE_AA)
@@ -65,8 +69,19 @@ def _draw_hud(frame, game, selected_suit):
         _center_text(frame, f"FEVER {game.fever_time_left:03.1f}   COINS x2", 44, 0.72, GOLD, 2)
 
 
-def _draw_item(frame, game, item):
+def _draw_item(frame, game, item, item_assets=None):
     center = (int(game.item_draw_x(item)), int(item.y))
+    if item_assets is not None:
+        if item.item_type == ItemType.GOLDEN_GYUL:
+            cv2.circle(frame, center, item.radius + 9, (80, 245, 255), 3, cv2.LINE_AA)
+        sprite = {
+            ItemType.NORMAL_GYUL: item_assets.normal,
+            ItemType.GOLDEN_GYUL: item_assets.golden,
+            ItemType.TIME_GYUL: item_assets.time,
+            ItemType.BOMB: item_assets.bomb,
+        }[item.item_type]
+        _draw_sprite(frame, sprite, center, item.radius * 2)
+        return
     if item.item_type == ItemType.BOMB:
         _draw_bomb(frame, center, item.radius)
     elif item.item_type == ItemType.GOLDEN_GYUL:
@@ -75,6 +90,40 @@ def _draw_item(frame, game, item):
         _draw_time_gyul(frame, center, item.radius)
     else:
         _draw_gyul(frame, center, item.radius, ORANGE, (25, 90, 190))
+
+
+def _draw_sprite(frame, sprite, center, target_size):
+    key = (id(sprite), int(target_size))
+    resized = _SPRITE_CACHE.get(key)
+    if resized is None:
+        height, width = sprite.shape[:2]
+        scale = target_size / max(height, width)
+        resized = cv2.resize(
+            sprite,
+            (max(1, int(width * scale)), max(1, int(height * scale))),
+            interpolation=cv2.INTER_NEAREST,
+        )
+        _SPRITE_CACHE[key] = resized
+    _blend_rgba(
+        frame,
+        resized,
+        (int(center[0] - resized.shape[1] / 2), int(center[1] - resized.shape[0] / 2)),
+    )
+
+
+def _blend_rgba(frame, sprite, top_left):
+    x, y = top_left
+    height, width = sprite.shape[:2]
+    frame_height, frame_width = frame.shape[:2]
+    x1, y1 = max(0, x), max(0, y)
+    x2, y2 = min(frame_width, x + width), min(frame_height, y + height)
+    if x1 >= x2 or y1 >= y2:
+        return
+    crop = sprite[y1 - y:y2 - y, x1 - x:x2 - x]
+    alpha = crop[:, :, 3:4].astype(np.float32) / 255.0
+    frame[y1:y2, x1:x2] = (
+        alpha * crop[:, :, :3] + (1.0 - alpha) * frame[y1:y2, x1:x2]
+    ).astype(np.uint8)
 
 
 def _draw_gyul(frame, center, radius, fill, outline, glow=False):
@@ -102,15 +151,6 @@ def _draw_bomb(frame, center, radius):
     cv2.circle(frame, center, radius, RED, 3, cv2.LINE_AA)
     cv2.line(frame, (center[0] + radius // 2, center[1] - radius // 2), (center[0] + radius, center[1] - radius), (70, 160, 255), 4, cv2.LINE_AA)
     cv2.putText(frame, "X", (center[0] - 9, center[1] + 9), cv2.FONT_HERSHEY_SIMPLEX, 0.7, WHITE, 2, cv2.LINE_AA)
-
-
-def _draw_hands(frame, game, points):
-    if game.state != GameState.PLAYING:
-        return
-    color = GOLD if game.is_fever else ORANGE
-    for name in ("left_wrist", "right_wrist"):
-        if name in points:
-            cv2.circle(frame, points[name], 35, color, 3, cv2.LINE_AA)
 
 
 def _draw_particles(frame, game):
@@ -169,7 +209,7 @@ def _draw_result(frame, game, selected_suit):
         cv2.putText(frame, label, (left + 32, y), cv2.FONT_HERSHEY_SIMPLEX, 0.54, WHITE, 1, cv2.LINE_AA)
         cv2.putText(frame, str(value), (right - 95, y), cv2.FONT_HERSHEY_SIMPLEX, 0.62, border, 2, cv2.LINE_AA)
     if game.gold_unlocked_this_run:
-        _center_text(frame, "SECRET GOLD SUIT UNLOCKED!", bottom - 54, 0.62, GOLD, 2)
+        _center_text(frame, "SECRET HIDDEN SUIT UNLOCKED!", bottom - 54, 0.62, HIDDEN_PINK, 2)
     else:
         _center_text(frame, "3 FEVERS IN ONE RUN = SECRET SUIT", bottom - 54, 0.48, WHITE, 1)
     _center_text(frame, "G: RETRY   S: SAVE   X ARMS: SUIT SELECT", bottom - 22, 0.43, WHITE, 1)
@@ -205,4 +245,4 @@ def _alpha_overlay(frame, color, alpha):
 
 
 def _suit_color(selected_suit):
-    return {1: ORANGE, 2: MINT, 3: GOLD}.get(selected_suit, ORANGE)
+    return {1: ORANGE, 2: MINT, 3: HIDDEN_PINK}.get(selected_suit, ORANGE)

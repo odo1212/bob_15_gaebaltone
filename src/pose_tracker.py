@@ -31,18 +31,26 @@ class PoseFrame:
 
 LANDMARK_NAMES = {
     "nose": POSE.PoseLandmark.NOSE,
+    "left_ear": POSE.PoseLandmark.LEFT_EAR,
+    "right_ear": POSE.PoseLandmark.RIGHT_EAR,
     "left_shoulder": POSE.PoseLandmark.LEFT_SHOULDER,
     "right_shoulder": POSE.PoseLandmark.RIGHT_SHOULDER,
     "left_elbow": POSE.PoseLandmark.LEFT_ELBOW,
     "right_elbow": POSE.PoseLandmark.RIGHT_ELBOW,
     "left_wrist": POSE.PoseLandmark.LEFT_WRIST,
     "right_wrist": POSE.PoseLandmark.RIGHT_WRIST,
+    "left_index": POSE.PoseLandmark.LEFT_INDEX,
+    "right_index": POSE.PoseLandmark.RIGHT_INDEX,
     "left_hip": POSE.PoseLandmark.LEFT_HIP,
     "right_hip": POSE.PoseLandmark.RIGHT_HIP,
     "left_knee": POSE.PoseLandmark.LEFT_KNEE,
     "right_knee": POSE.PoseLandmark.RIGHT_KNEE,
     "left_ankle": POSE.PoseLandmark.LEFT_ANKLE,
     "right_ankle": POSE.PoseLandmark.RIGHT_ANKLE,
+    "left_heel": POSE.PoseLandmark.LEFT_HEEL,
+    "right_heel": POSE.PoseLandmark.RIGHT_HEEL,
+    "left_foot_index": POSE.PoseLandmark.LEFT_FOOT_INDEX,
+    "right_foot_index": POSE.PoseLandmark.RIGHT_FOOT_INDEX,
 }
 
 
@@ -54,6 +62,40 @@ class PoseTracker:
             min_detection_confidence=0.5,
             min_tracking_confidence=0.5,
         )
+        self._smoothed_points = {}
+        self._missing_frames = {}
+
+    def _stabilize_points(self, raw_points):
+        points = {}
+        hold_frames = 4
+        stable_landmarks = {
+            "nose",
+            "left_ear",
+            "right_ear",
+            "left_shoulder",
+            "right_shoulder",
+            "left_hip",
+            "right_hip",
+        }
+        for name in LANDMARK_NAMES:
+            if name in raw_points:
+                current = raw_points[name]
+                previous = self._smoothed_points.get(name, current)
+                smoothing = 0.68 if name in stable_landmarks else 0.84
+                stable = (
+                    int(previous[0] * (1.0 - smoothing) + current[0] * smoothing),
+                    int(previous[1] * (1.0 - smoothing) + current[1] * smoothing),
+                )
+                self._smoothed_points[name] = stable
+                self._missing_frames[name] = 0
+                points[name] = stable
+                continue
+
+            missing = self._missing_frames.get(name, 0) + 1
+            self._missing_frames[name] = missing
+            if name in stable_landmarks and missing <= hold_frames and name in self._smoothed_points:
+                points[name] = self._smoothed_points[name]
+        return points
 
     def process(self, frame_bgr) -> Optional[PoseFrame]:
         frame_rgb = cv2.cvtColor(frame_bgr, cv2.COLOR_BGR2RGB)
@@ -62,13 +104,15 @@ class PoseTracker:
             return None
 
         height, width = frame_bgr.shape[:2]
-        points = {}
+        raw_points = {}
         visibility = {}
         for name, idx in LANDMARK_NAMES.items():
             lm = result.pose_landmarks.landmark[idx]
             visibility[name] = float(lm.visibility)
             if lm.visibility >= VISIBILITY_THRESHOLD:
-                points[name] = (int(lm.x * width), int(lm.y * height))
+                raw_points[name] = (int(lm.x * width), int(lm.y * height))
+
+        points = self._stabilize_points(raw_points)
 
         required_core = {"nose", "left_shoulder", "right_shoulder", "left_hip", "right_hip"}
         if not required_core.issubset(points.keys()):

@@ -14,8 +14,8 @@
 - 슈트를 입은 상태에서 양손으로 플레이하는 30초 귤 수집 게임
 - 7콤보 피버타임, 황금귤, 시간귤, 단계별 난이도
 - 귤 코인, 최고 콤보, 결과 등급과 영구 기록 저장
-- 한 판 3회 피버 달성 시 숨겨진 `골드 귤맨` 해금
-- 오렌지·민트·골드 슈트별 고유 게임 능력
+- 한 판 3회 피버 달성 시 마법소녀 스타일의 `HIDDEN SUIT` 해금
+- 오렌지·민트·히든 슈트별 고유 게임 능력
 - Windows 기준 `python main.py` 또는 `py -3 main.py` 실행 구조
 
 ## 폴더 구조
@@ -100,7 +100,7 @@ py -3 main.py
 - 한 손을 크게 흔들거나 팔을 높이 들면 `power` 표정과 액션 스타 표시
 - `R` 키: 상태 초기화
 - `1`, `2`: 오렌지/민트 슈트 선택
-- 골드 슈트 해금 후 `3` 또는 가슴 앞 팔 X자: 골드 슈트 선택
+- 히든 슈트 해금 후 `3` 또는 가슴 앞 팔 X자: 히든 슈트 선택
 - `Q` 또는 `ESC`: 종료
 
 ## 게임 규칙
@@ -110,8 +110,8 @@ py -3 main.py
 - 시간귤: 제한 시간 `+3초`
 - 오렌지 슈트: 일반 귤이 20% 확률로 2코인, 폭탄 피해 3코인
 - 민트 슈트: 한 판에 첫 폭탄 피해를 1회 방어
-- 골드 슈트: 일반 귤 2코인, 황금귤 7코인, 6콤보 피버, 폭탄 피해 4코인
-- 한 판에서 피버 3회 달성 시 골드 슈트가 영구 해금됨
+- 히든 슈트: 일반 귤 2코인, 황금귤 7코인, 6콤보 피버, 폭탄 피해 4코인
+- 한 판에서 피버 3회 달성 시 히든 슈트가 영구 해금됨
 - 누적 코인, 최고 기록, 해금 정보는 `save_data.json`에 자동 저장됨
 
 상세 규칙과 밸런스는 `GAME_DESIGN.md`를 참고하세요.
@@ -124,7 +124,7 @@ python -m unittest discover -s tests -v
 
 ## 실제 사용자 스프라이트로 교체하는 법
 
-현재 `assets/generated`에는 바로 실행 가능한 기본 귤맨 파츠가 들어 있습니다. 1번 오렌지 슈트는 이 PNG를 그대로 사용하며, 2번 민트 슈트는 실행 시 자동으로 색상 변형됩니다. 사용자가 만든 최종 시트를 적용하려면 아래 파일만 같은 이름으로 교체하면 됩니다.
+현재 `assets/generated`에는 새 의상 PNG가 들어 있습니다. 1번 오렌지 슈트는 기본 파일을 사용하고, 2번 민트 슈트는 파일명에 `_stone`이 붙은 암석·푸른 결정 갑옷을 사용합니다. 3번 히든 슈트는 `hidden_` 파일의 머리띠, 드레스, 부츠와 지팡이를 사용합니다. 게임 아이템도 `item_` PNG를 사용합니다.
 
 - `head_shell.png`
 - `face_happy.png`
@@ -134,6 +134,21 @@ python -m unittest discover -s tests -v
 - `right_arm.png`
 - `left_leg.png`
 - `right_leg.png`
+- `head_shell_stone.png`
+- `torso_stone.png`
+- `left_arm_stone.png`
+- `right_arm_stone.png`
+- `left_leg_stone.png`
+- `right_leg_stone.png`
+- `hidden_headband.png`
+- `hidden_torso.png`
+- `hidden_left_leg.png`
+- `hidden_right_leg.png`
+- `hidden_staff.png`
+- `item_normal.png`
+- `item_golden.png`
+- `item_time.png`
+- `item_bomb.png`
 - `cape.png`
 - `action_star.png`
 
@@ -142,7 +157,7 @@ python -m unittest discover -s tests -v
 - 배경은 투명 PNG
 - 파츠는 세로 방향 기준으로 정렬
 - 팔/다리는 길쭉한 단일 파츠
-- 얼굴은 머리 쉘 위에 얹는 별도 PNG
+- 새 헬멧에는 바이저가 포함되어 기존 얼굴 PNG를 별도로 겹치지 않음
 
 ## 발표용 설명
 
